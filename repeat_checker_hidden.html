@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Repeat Checker</title>
+  <style>
+    body{margin:0;padding:20px;background:#f5f7fb;font-family:Arial}
+    .wrap{max-width:800px;margin:auto}
+    .card{background:#fff;border-radius:16px;padding:20px;margin-bottom:16px}
+    button{padding:14px 20px;margin:10px;font-size:18px;border:none;border-radius:12px;background:#2563eb;color:#fff}
+    .status{margin-top:10px}
+    .score{font-size:40px;color:#2563eb;font-weight:bold}
+    .token{display:inline-block;margin:4px;padding:6px 10px;border-radius:999px}
+    .correct{background:#dcfce7}
+    .missing{background:#fee2e2}
+    .extra{background:#ffedd5}
+  </style>
+</head>
+<body>
+
+<div class="wrap">
+
+<div class="card">
+<h2>选择句子（不会显示原句）</h2>
+<button onclick="selectSentence(1)">1</button>
+<button onclick="selectSentence(2)">2</button>
+<div id="status" class="status">请选择句子</div>
+</div>
+
+<div class="card">
+<button onclick="start()">开始录音</button>
+<button onclick="stop()">停止</button>
+<div id="score" class="score">0%</div>
+</div>
+
+<div class="card">
+<div id="result"></div>
+</div>
+
+</div>
+
+<script>
+const sentences = {
+1: "Insert the tray and bake until the cookie edges are golden.",
+2: "Pour yourself a glass of milk and enjoy the cookies fresh out of the oven."
+};
+
+let target = "";
+let rec;
+
+function selectSentence(n){
+  target = sentences[n];
+  document.getElementById("status").innerText = "Sentence " + n + " selected. Listen and repeat!";
+}
+
+function normalize(t){
+  return t.toLowerCase().replace(/[.,!?]/g,"").trim();
+}
+
+function tokenize(t){
+  return normalize(t).split(" ");
+}
+
+function lcs(a,b){
+  let dp=Array(a.length+1).fill().map(()=>Array(b.length+1).fill(0));
+  for(let i=1;i<=a.length;i++){
+    for(let j=1;j<=b.length;j++){
+      dp[i][j]=a[i-1]==b[j-1]?dp[i-1][j-1]+1:Math.max(dp[i-1][j],dp[i][j-1]);
+    }
+  }
+  let i=a.length,j=b.length,res=[];
+  while(i>0&&j>0){
+    if(a[i-1]==b[j-1]){res.push([i-1,j-1]);i--;j--;}
+    else if(dp[i-1][j]>dp[i][j-1])i--; else j--;
+  }
+  return res.reverse();
+}
+
+function evaluate(text){
+  let t=tokenize(target);
+  let h=tokenize(text);
+  let match=lcs(t,h);
+  let correct=new Set(match.map(x=>x[0]));
+  let pct=Math.round(match.length/t.length*100);
+  document.getElementById("score").innerText=pct+"%";
+
+  let html="";
+  t.forEach((w,i)=>{
+    html+=`<span class="token ${correct.has(i)?"correct":"missing"}">${w}</span>`;
+  });
+
+  document.getElementById("result").innerHTML=html;
+}
+
+function start(){
+  let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  rec=new SR();
+  rec.lang="en-US";
+  rec.onresult=e=>{
+    let text=e.results[0][0].transcript;
+    evaluate(text);
+  };
+  rec.start();
+}
+
+function stop(){
+  if(rec)rec.stop();
+}
+</script>
+
+</body>
+</html>
